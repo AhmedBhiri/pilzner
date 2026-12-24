@@ -4,17 +4,19 @@ import { SPECIES, BY_ID } from './species.js';
 import { DEADLY_HINT } from './match.js';
 
 // The first match needs at least this share: with one photo, and with the average of two or more.
-// Measured on 797 test photos, counting first matches in this guide: 0.8 with one photo was right for
-// 400 of 413 (97%), 0.6 with more photos for 269 of 275 (98%). Measure again when the model changes.
-export const SURE = { one: 0.8, more: 0.6 };
+// Measured on 2023 test photos with both models, counting first matches in this guide: 0.7 with one photo was
+// right for 387 of 395 (98%), 0.6 with two photos for 261 of 265 (98%). Measure again when a model changes.
+export const SURE = { one: 0.7, more: 0.6 };
 export const needed = photos => photos > 1 ? SURE.more : SURE.one;
 export const SCANNABLE = SPECIES.filter(s => !s.blind); // the others can never be named by a photo
 
 // Decides whether a result from match() is good enough to unlock a page.
-export function verdict({ matches }, photos = 1) {
+export function verdict({ matches, agree = true }, photos = 1, against = false) {
   const [top] = matches, s = top.species, min = needed(photos);
   if (!s) return { ok: false, why: 'foreign' };
   if (top.p < min) return { ok: false, why: 'low', id: s.id, p: top.p, min };
+  if (!agree) return { ok: false, why: 'split', id: s.id };
+  if (against) return { ok: false, why: 'sign', id: s.id }; // the user saw a feature of a dangerous lookalike
   // No page for a harmless species while a deadly one is still among the matches.
   const rival = s.status !== 'deadly' && matches.find(m => m !== top && m.species?.status === 'deadly' && m.p >= DEADLY_HINT);
   if (rival) return { ok: false, why: 'rival', id: s.id, rival: rival.species.id };

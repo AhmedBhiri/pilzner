@@ -35,3 +35,16 @@ export function match(probs, labels) {
   const danger = [...risks.values()].sort((a, b) => RANK[b.status] - RANK[a.status]);
   return { matches, danger, worst: danger[0]?.status || (matches[0].species ? 'caution' : 'unknown'), unsure: all[0].p < UNSURE };
 }
+
+// Several models look at several photos of one mushroom. photos: one list of probabilities per model, for each photo.
+// With a single photo the month counts too; with more photos it did not help in our test.
+export function judge(photos, { labels, months }, month) {
+  const each = photos[0].map((_, m) => average(photos.map(p => p[m])));
+  let probs = average(each);
+  if (photos.length === 1 && months && month) {
+    probs = probs.map((p, i) => p * months[month - 1][i] / 100);
+    const sum = probs.reduce((a, b) => a + b, 0); probs = probs.map(p => p / sum);
+  }
+  const result = match(probs, labels), agree = new Set(each.map(p => match(p, labels).matches[0].id)).size === 1;
+  return { ...result, agree, unsure: result.unsure || !agree };
+}

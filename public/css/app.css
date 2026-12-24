@@ -101,3 +101,7 @@ dialog::backdrop{background:#0d1711b0}@media(min-width:760px){dialog{margin:auto
 @keyframes pour{from{clip-path:inset(100% 0 0)}to{clip-path:inset(0)}}
 @media(prefers-reduced-motion:reduce){.pour svg+svg{animation:none}}
 @media(max-width:359px){nav button{font-size:12.5px}}
+
+/* Questions about the real mushroom, and the Google Lens step */
+.checks{display:grid;gap:14px;border-top:2px solid var(--line);padding-top:16px}.checks fieldset{border:0;padding:0;margin:0;min-width:0;display:grid;gap:8px}.checks legend{padding:0;font-weight:650;margin-bottom:8px}
+.checks .chips{margin-inline:0;padding-inline:0;flex-wrap:wrap}a.link{display:inline-flex;align-items:center}

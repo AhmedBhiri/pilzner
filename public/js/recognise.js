@@ -1,14 +1,14 @@
-// Runs the recognition model in the browser. Photos never leave the device.
+// Runs the recognition models in the browser. Photos never leave the device.
 import { softmax } from './match.js';
 let ready;
 
 async function load(url, onProgress) {
   const res = await fetch(url);
   if (!res.ok) throw new Error('model-missing');
-  const total = +res.headers.get('content-length') || 0, parts = []; let got = 0;
+  const parts = []; let got = 0;
   for (const r = res.body.getReader(); ;) {
     const { done, value } = await r.read(); if (done) break;
-    parts.push(value); got += value.length; onProgress?.(got, total);
+    parts.push(value); got += value.length; onProgress?.(got);
   }
   return new Uint8Array(await new Blob(parts).arrayBuffer());
 }
@@ -20,12 +20,16 @@ export function prepare(onProgress) {
     const ort = await import('../vendor/ort.wasm.min.mjs');
     ort.env.wasm.numThreads = 1; // more threads need special server headers
     ort.env.wasm.wasmPaths = new URL('vendor/', base).href;
-    const bytes = await load(new URL('model/' + meta.file, base), (g, t) => onProgress?.(g, meta.bytes || t));
-    return { ort, meta, session: await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] }) };
+    const total = meta.models.reduce((a, m) => a + m.bytes, 0), sessions = []; let before = 0;
+    for (const m of meta.models) { // one after the other, so a phone never holds both files in memory at once
+      const bytes = await load(new URL('model/' + m.file, base), got => onProgress?.(before + got, total));
+      sessions.push(await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] })); before += m.bytes;
+    }
+    return { ort, meta, sessions };
   })().catch(e => { ready = null; throw e; });
 }
 
-// The model was trained on whole photos squeezed to a square, so do the same here.
+// Both models were trained on whole photos squeezed to a square, so do the same here.
 export async function toTensor(blob, meta) {
   const img = await createImageBitmap(blob, { imageOrientation: 'from-image' });
   let src = img, w = img.width, h = img.height; const n = meta.size;
@@ -41,8 +45,10 @@ export async function toTensor(blob, meta) {
   return out;
 }
 
+// Returns one list of probabilities per model. "meta" holds the species names and the month table.
 export async function recognise(blob, onProgress) {
-  const { ort, meta, session } = await prepare(onProgress), n = meta.size;
-  const res = await session.run({ [session.inputNames[0]]: new ort.Tensor('float32', await toTensor(blob, meta), [1, 3, n, n]) });
-  return { probs: softmax(res[session.outputNames[0]].data), labels: meta.labels };
+  const { ort, meta, sessions } = await prepare(onProgress), n = meta.size;
+  const image = new ort.Tensor('float32', await toTensor(blob, meta), [1, 3, n, n]), probs = [];
+  for (const s of sessions) probs.push(softmax((await s.run({ [s.inputNames[0]]: image }))[s.outputNames[0]].data));
+  return { probs, meta };
 }

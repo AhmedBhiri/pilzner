@@ -1,9 +1,10 @@
 import T, { LINKS, CENTRES } from './i18n.js';
 import { SPECIES, GROUPS, SYNDROMES, BY_ID } from './species.js';
 import { draw } from './draw.js';
-import { match, average } from './match.js';
+import { judge } from './match.js';
 import { recognise } from './recognise.js';
 import { SURE, SCANNABLE, verdict, add, put, count, parse, format, worstLook } from './folio.js';
+import { ask, weigh } from './signs.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -22,7 +23,8 @@ const icon = {
 let lang = store.get('pilzner-lang') || (navigator.language?.startsWith('de') ? 'de' : 'en');
 let view = 'home', q = '', status = 'all', group = 'all', shots = [], state = null, job = 0;
 let finds = parse(store.get('pilzner-folio')), page = 'all', gone = null;
-let scan = { added: null, no: new Set() }; // what the current mushroom changed in the folio, and what the user rejected
+const fresh = () => ({ added: null, no: new Set(), signs: {} });
+let scan = fresh(); // the current mushroom: what it changed in the folio, what the user rejected, and the answers about its features
 const t = () => T[lang], name = s => s.name[lang];
 const tag = st => `<span class="tag ${st}">${t()[st]}</span>`;
 const foam = '<svg class="foam" viewBox="0 0 400 54" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H400V26C392 42 372 42 364 28 352 46 326 44 318 26 306 40 284 38 276 24 266 50 232 54 222 28 212 40 190 40 182 26 172 46 142 46 134 26 124 38 104 38 96 24 86 48 54 50 46 28 36 42 10 42 0 28Z"/></svg>';
@@ -82,29 +84,44 @@ const VIEWS = {
 
 function resultHtml() {
   const pics = `<div class="stack"><div class="shots">${shots.map(s => `<img src="${s.url}" alt="${t().photoAlt}">`).join('')}</div>
-    ${state.done ? `<div class="acts">${shots.length < 4 ? `<button class="shoot" data-more>${icon.cam}${t().more}</button>` : ''}<button class="link" data-snap>${t().again}</button></div><p class="small">${t().moreTip}</p>` : ''}</div>`;
+    ${state.done ? `<div class="acts">${shots.length < 4 ? `<button class="shoot" data-more>${icon.cam}${t().next[shots.length - 1]}</button>` : ''}<button class="link" data-snap>${t().again}</button></div><p class="small">${shots.length === 1 ? t().secondTip : t().moreTip}</p>` : ''}</div>`;
   let main;
   if (state.error) main = `<div class="alert unknown"><p>${t()[state.error]}</p><div class="acts">${state.error === 'errNet' ? `<button class="link" data-retry>${t().retry}</button>` : ''}<button class="link" data-snap>${t().again}</button><button class="link" data-go="catalogue">${t().browse}</button></div></div>`;
   else if (!state.done) main = `<div class="wait" role="status"><div class="glass">${draw(BY_ID.get('Boletus edulis').draw)}</div><p id="waitText">${t().thinking}</p><div class="track" id="waitTrack" hidden><i style="width:0"></i></div></div>`;
   else {
     const r = state.done, names = r.danger.map(name).join(', ');
-    main = `<div class="alert ${r.worst}"><h2>${t().dangerT[r.worst]}</h2><p>${names ? t().danger(names) : t()[r.worst + 'D']}</p><p><b>${t().never}</b></p><a href="https://www.dgfm-ev.de" target="_blank" rel="noopener"><b>${t().expert}</b></a></div>
-    ${r.unsure ? `<div class="alert caution"><h3>${t().unsureT}</h3><p>${t().unsure}</p></div>` : ''}
+    main = `${signAlert(r)}<div class="alert ${r.worst}"><h2>${t().dangerT[r.worst]}</h2><p>${names ? t().danger(names) : t()[r.worst + 'D']}</p><p><b>${t().never}</b></p><a href="https://www.dgfm-ev.de" target="_blank" rel="noopener"><b>${t().expert}</b></a></div>
+    ${r.unsure ? `<div class="alert caution"><h3>${r.agree ? t().unsureT : t().splitT}</h3><p>${r.agree ? t().unsure : t().split}</p></div>` : ''}
     ${folioNote(state.folio)}
+    ${signsHtml(r)}
     <h2>${t().results}</h2>${r.matches.map(m => {
       const s = m.species, p = Math.max(1, Math.round(m.p * 100)), bar = `<span class="small">${t().share(p)}</span><span class="track" style="display:block"><i style="width:${p}%"></i></span>`;
       if (!s) return `<div class="m"><div><h3 lang="la">${esc(m.id)}</h3>${tag('unknown')}<p class="small">${t().noInfo}</p>${bar}</div></div>`;
       const risky = s.look.map(id => BY_ID.get(id)).filter(x => x.status === 'deadly' || x.status === 'poisonous');
       return `<div class="m"><button data-open="${slug(s.id)}"><span class="pic">${draw(s.draw)}</span><span><h3>${name(s)}</h3><span class="lat" lang="la">${s.id}</span>${tag(s.status)}<br>${bar}</span></button>
         ${risky.length ? `<div><b>${t().compare}</b><ul class="look">${risky.map(lookRow).join('')}</ul></div>` : ''}</div>`;
-    }).join('')}`;
+    }).join('')}
+    <div class="checks"><h2>${t().lensT}</h2><p>${t().lensP}</p><div class="acts">${canShare(shots[0].blob) ? `<button class="link" data-share>${t().lensSave}</button>` : ''}<a class="link" href="https://www.google.com/" target="_blank" rel="noopener noreferrer">${t().lensOpen}</a></div><p class="small">${t().lensWarn}</p></div>`;
   }
   return `<section class="wrap result">${pics}<div class="stack">${main}</div></section>`;
+}
+const canShare = f => { try { return !!navigator.canShare?.({ files: [f] }); } catch { return false; } };
+// A "yes" to a feature of a dangerous species goes above everything else. A "no" never removes a warning.
+function signAlert(r) {
+  const { hits } = weigh(r, scan.signs), L = t(); if (!hits.length) return '';
+  const st = hits.some(s => s.status === 'deadly') ? 'deadly' : 'poisonous';
+  return `<div class="alert ${st}" role="alert"><h2>${L.hitT(hits.map(name).join(', '))}</h2><p>${L.hit[st]}</p></div>`;
+}
+function signsHtml(r) {
+  const L = t(), list = ask(r); if (!list.length) return '';
+  const { hits, open } = weigh(r, scan.signs);
+  return `<div class="checks"><h2>${L.signsT}</h2><p>${L.signsP}</p>${list.map(q => `<fieldset><legend>${q[lang]}</legend><div class="chips">${['yes', 'no', 'dunno'].map(a => `<button data-sign="${q.id}" data-answer="${a}" aria-pressed="${scan.signs[q.id] === a}">${L[a]}</button>`).join('')}</div></fieldset>`).join('')}
+    ${!hits.length && !open ? `<p><b>${L.signsNone}</b></p>` : ''}</div>`;
 }
 // Sits below the danger warning. It names the dangerous lookalike instead of saying "edible", which could read as a yes.
 function folioNote({ ok, why, id, p, min, fresh, rival, saved }) {
   const L = t(), s = BY_ID.get(id), w = s && worstLook(s);
-  if (!ok) return `<p class="note">${why === 'low' ? L.lockedLow(Math.floor(p * 100), Math.round(min * 100)) : why === 'rival' ? L.lockedRival(name(BY_ID.get(rival))) : why === 'undone' ? L.undone : L.lockedForeign}</p>`;
+  if (!ok) return `<p class="note">${why === 'low' ? L.lockedLow(Math.floor(p * 100), Math.round(min * 100)) : why === 'rival' ? L.lockedRival(name(BY_ID.get(rival))) : why === 'undone' ? L.undone : why === 'split' ? L.lockedSplit : why === 'sign' ? L.lockedSign : L.lockedForeign}</p>`;
   return `<div class="note got" role="status"><span class="pic pour">${draw(s.draw)}${draw(s.draw)}</span><div><h3>${(fresh ? L.unlocked : L.again2)(name(s))}</h3>${s.status === 'edible' ? '' : tag(s.status)}${w ? `<p><b>${L[w.status === 'deadly' ? 'lookDeadly' : 'lookPoisonous'](name(w))}</b></p>` : ''}<p>${saved ? L.unlockedP : L.notSaved}</p>
     <div class="acts"><button class="link" data-undo>${L.undo}</button><button class="link" data-go="folio">${L.openFolio}</button></div></div></div>`;
 }
@@ -158,7 +175,7 @@ async function thumb(blob, n = 240) {
 function takeBack() { if (scan.added) save(put(finds, scan.added.id, scan.added.before)); scan.added = null; }
 function record(result, pic) {
   takeBack(); // more photos of the same mushroom replace the earlier decision and count once
-  const v = verdict(result, shots.length);
+  const v = verdict(result, shots.length, weigh(result, scan.signs).against);
   if (!v.ok) return v;
   if (scan.no.has(v.id)) return { ok: false, why: 'undone', id: v.id };
   const before = finds[v.id], today = new Date().toISOString();
@@ -181,12 +198,13 @@ async function analyse() {
         $('waitText').textContent = got < total ? `${t().loading} ${t().mb(mb(got), mb(total))}` : t().thinking;
         $('waitTrack').hidden = !total; $('waitTrack').firstChild.style.width = `${Math.min(100, 100 * got / total)}%`;
       });
-      s.probs = r.probs; s.labels = r.labels;
+      s.probs = r.probs; s.meta = r.meta;
     }
     if (mine !== job) return;
-    const done = match(average(shots.map(s => s.probs)), shots[0].labels), pic = await thumb(shots[0].blob).catch(() => null);
+    const taken = new Date(shots[0].blob.lastModified || Date.now()).getMonth() + 1;
+    const done = judge(shots.map(s => s.probs), shots[0].meta, taken), pic = await thumb(shots[0].blob).catch(() => null);
     if (mine !== job) return;
-    state = { done, folio: record(done, pic) };
+    state = { done, pic, folio: record(done, pic) };
   } catch (e) {
     if (mine !== job) return;
     console.error(e);
@@ -197,7 +215,7 @@ async function analyse() {
 
 $('photo').addEventListener('change', e => {
   const f = e.target.files[0]; if (!f) return;
-  if (!adding || state?.error) { shots.forEach(s => URL.revokeObjectURL(s.url)); shots = []; scan = { added: null, no: new Set() }; }
+  if (!adding || state?.error) { shots.forEach(s => URL.revokeObjectURL(s.url)); shots = []; scan = fresh(); }
   shots.push({ blob: f, url: URL.createObjectURL(f) });
   analyse();
 });
@@ -210,6 +228,12 @@ document.addEventListener('click', e => {
   else if ('more' in d) snap(true);
   else if ('retry' in d) analyse();
   else if ('close' in d) $('sheet').close();
+  else if (d.sign) {
+    scan.signs[d.sign] = d.answer; state.folio = record(state.done, state.pic); render();
+    document.querySelector(`[data-sign="${d.sign}"][data-answer="${d.answer}"]`)?.focus({ preventScroll: true });
+    if (d.answer === 'yes') document.querySelector('.result [role=alert]')?.scrollIntoView({ block: 'center' });
+  }
+  else if ('share' in d) navigator.share({ files: [shots[0].blob] }).catch(() => { /* closed without choosing */ });
   else if ('undo' in d) { const { id } = state.folio; takeBack(); reject(id); render(); }
   else if (d.remove || d.restore) {
     const s = BY_SLUG.get(d.remove || d.restore);
