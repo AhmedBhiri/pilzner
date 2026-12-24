@@ -30,6 +30,17 @@ python tools/build_model.py
 npm start            # http://localhost:8080
 ```
 
+### Small server
+
+If the server is short on memory, build the model on another computer and copy the whole folder over. The server then only runs a small nginx container, locked down and reachable from the server itself only:
+
+```sh
+pip install -r tools/requirements.txt && python tools/build_model.py   # on the other computer
+HTTP_PORT=8080 docker compose -f light/compose.yaml up -d --build      # on the server
+```
+
+Put your own HTTPS proxy in front of it. Phones only allow offline use over HTTPS.
+
 ## How good is the recognition?
 
 Tested on 797 photos from 2023. The model was trained on photos up to 2021.
