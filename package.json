@@ -1,0 +1,1 @@
+{"name":"pilzner","version":"0.1.0","private":true,"type":"module","license":"MIT","scripts":{"start":"python3 -m http.server 8080 -d public","test":"node --test"}}

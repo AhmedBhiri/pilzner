@@ -1,0 +1,13 @@
+# SITE is your domain, for example pilze.example.com. Caddy then gets the HTTPS certificate itself.
+{$SITE:":80"} {
+	root * /srv
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+	}
+	@app not path /model/*.onnx /vendor/* /fonts/*
+	header @app Cache-Control no-cache
+	file_server
+}

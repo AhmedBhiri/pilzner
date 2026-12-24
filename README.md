@@ -1,0 +1,65 @@
+# Pilzner
+
+A mushroom guide for Germany, in German and English. Take a photo and Pilzner shows which species it could be, **and which poisonous ones look the same**. 75 species come with a description, season, toxicity and things to know.
+
+> **Never eat a mushroom because an app recognised it.** This one is wrong for about one photo in four. Ask a mushroom expert: [dgfm-ev.de](https://www.dgfm-ev.de). Suspected poisoning in Germany: call 112 or a [poison centre](https://www.bfr.bund.de/deutsches-produktregister-de-pro/giftinformationszentren-in-deutschland/).
+
+- Photos stay on the phone. The recognition model runs in the browser.
+- No account, no API key, no tracking, no build step for the app itself.
+- Works offline after the first photo, once it is served over HTTPS.
+
+## Run it on a server
+
+You need Docker with Compose.
+
+```sh
+git clone <this repository> pilzner && cd pilzner
+echo "SITE=pilze.example.com" > .env   # your domain, pointing at the server
+docker compose up -d --build
+```
+
+Caddy fetches the HTTPS certificate itself. Without a `SITE` it serves plain HTTP on port 80. If ports 80 and 443 are taken, set `SITE=:80` and `HTTP_PORT=8080` and point your existing web server at it.
+
+The first build downloads PyTorch and the model, so give it a few minutes and about 3 GB of disk.
+
+Without Docker, build the model once and serve the `public` folder with any web server:
+
+```sh
+pip install -r tools/requirements.txt
+python tools/build_model.py
+npm start            # http://localhost:8080
+```
+
+## How good is the recognition?
+
+Tested on 797 photos from 2023. The model was trained on photos up to 2021.
+
+| | Photos | First match right | Among the first five |
+| --- | --- | --- | --- |
+| Species in this guide | 547 | 77% | 94% |
+| Random other finds | 250 | 74% | 88% |
+
+On 61 photos of deadly species, the first match was right 46 times and the app warned of a poisonous or deadly species 59 times. Twice it did not. On those two it said the mushroom was unknown and not to be eaten.
+
+The model cannot name three species in this guide: *Cortinarius orellanus* (deadly), *Mycena pura* and *Tricholoma pardinum*. It has no "not a mushroom" answer either.
+
+## Where the facts come from
+
+- Edible, disputed and poisonous species: lists of the German Mycological Society (DGfM), [edible](https://www.dgfm-ev.de/files/dokumente/PSV/2026-05-01_positivliste-speisepilze.pdf), [disputed](https://www.dgfm-ev.de/files/dokumente/PSV/2026-05-01_pilze-uneinheitl-speisewert.pdf), [poisonous](https://www.dgfm-ev.de/files/dokumente/PSV/2026-06-01_giftpilze-nach-taxa.pdf)
+- Poisoning, first steps and lookalikes: Federal Institute for Risk Assessment (BfR)
+- The descriptions are written for this app and **have not been checked by a mushroom expert yet**. Corrections are welcome: everything is in `public/js/species.js`.
+
+## Tests
+
+```sh
+npm test
+```
+
+They check, among other things, that every edible species names a lookalike and that a confident field mushroom match still warns of the death cap.
+
+## Licences
+
+The code is MIT, see [LICENSE](LICENSE). Other parts keep their own terms:
+
+- **Recognition model: CC BY-NC 4.0, so no commercial use.** It is not in this repository; `tools/build_model.py` downloads it. By Lukáš Picek and others, [FungiTastic](https://github.com/BohemianVRA/FungiTastic), trained on the Atlas of Danish Fungi. Converted to 8-bit ONNX here.
+- ONNX Runtime Web (MIT) in `public/vendor`, fonts Figtree and Grenze Gotisch (SIL Open Font License) in `public/fonts`.
