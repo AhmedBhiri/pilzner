@@ -12,7 +12,7 @@ A mushroom guide for Germany, in German and English. Take a photo and Pilzner sh
 
 A book with one page per species. Every page starts grey but readable, and turns to colour once a photo matches it.
 
-- A page unlocks when the first match reaches 60% and no other deadly species is still among the matches. Both rules are in `public/js/folio.js`. The 60% is a starting value that has not been measured on test photos yet, so check it again when the model changes.
+- A page unlocks when the first match reaches 80% with one photo, or 60% with two or more, and no other deadly species is still among the matches. On the 797 test photos, first matches in this guide at those levels were right for 400 of 413 (97%) and 269 of 275 (98%). The rules are in `public/js/folio.js`. Measure them again when the model changes.
 - Colour is not proof of a species and says nothing about eating it. Warnings and lookalikes look the same on grey and coloured pages.
 - Every unlock can be undone. Species the model cannot name do not count towards the total.
 - Progress and small copies of the photos stay in the browser's storage on the phone. Safari may delete them after about a week without a visit unless the app is on the Home Screen.

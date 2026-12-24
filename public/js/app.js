@@ -68,7 +68,7 @@ const VIEWS = {
     <div class="cover"><h1>Fungus Folio</h1><p>${L.folioP} ${L.folioStay}</p><p><b>${L.folioCount(a, b)}</b>${bar(a, b)}</p></div>
     <div class="tools">${chips('page', page, [['all', L.all], ['found', L.found], ['missing', L.missing], ['now', L.now]])}</div>
     <div id="pages" aria-live="polite">${pagesHtml()}</div>
-    <div class="prose how"><h3>${L.howT}</h3>${L.how(Math.round(SURE * 100)).map(p => `<p>${p}</p>`).join('')}</div></div></section>`; },
+    <div class="prose how"><h3>${L.howT}</h3>${L.how(Math.round(SURE.one * 100), Math.round(SURE.more * 100)).map(p => `<p>${p}</p>`).join('')}</div></div></section>`; },
   home: () => `<div class="warn"><div class="wrap"><p><b>${t().rule}</b></p><button class="link" data-go="help">${t().emergency}</button></div></div>${VIEWS.catalogue()}`,
   catalogue: () => `<section class="wrap"><h2>${t().list}</h2><div class="tools"><input id="q" type="search" autocomplete="off" aria-label="${t().search}" placeholder="${t().search}" value="${esc(q)}">
     ${chips('status', status, [['all', t().all], ['now', t().now], ...['deadly', 'poisonous', 'caution', 'edible'].map(s => [s, t()[s]])])}
@@ -102,9 +102,9 @@ function resultHtml() {
   return `<section class="wrap result">${pics}<div class="stack">${main}</div></section>`;
 }
 // Sits below the danger warning. It names the dangerous lookalike instead of saying "edible", which could read as a yes.
-function folioNote({ ok, why, id, p, fresh, rival, saved }) {
+function folioNote({ ok, why, id, p, min, fresh, rival, saved }) {
   const L = t(), s = BY_ID.get(id), w = s && worstLook(s);
-  if (!ok) return `<p class="note">${why === 'low' ? L.lockedLow(Math.floor(p * 100), Math.round(SURE * 100)) : why === 'rival' ? L.lockedRival(name(BY_ID.get(rival))) : why === 'undone' ? L.undone : L.lockedForeign}</p>`;
+  if (!ok) return `<p class="note">${why === 'low' ? L.lockedLow(Math.floor(p * 100), Math.round(min * 100)) : why === 'rival' ? L.lockedRival(name(BY_ID.get(rival))) : why === 'undone' ? L.undone : L.lockedForeign}</p>`;
   return `<div class="note got" role="status"><span class="pic pour">${draw(s.draw)}${draw(s.draw)}</span><div><h3>${(fresh ? L.unlocked : L.again2)(name(s))}</h3>${s.status === 'edible' ? '' : tag(s.status)}${w ? `<p><b>${L[w.status === 'deadly' ? 'lookDeadly' : 'lookPoisonous'](name(w))}</b></p>` : ''}<p>${saved ? L.unlockedP : L.notSaved}</p>
     <div class="acts"><button class="link" data-undo>${L.undo}</button><button class="link" data-go="folio">${L.openFolio}</button></div></div></div>`;
 }
@@ -158,7 +158,7 @@ async function thumb(blob, n = 240) {
 function takeBack() { if (scan.added) save(put(finds, scan.added.id, scan.added.before)); scan.added = null; }
 function record(result, pic) {
   takeBack(); // more photos of the same mushroom replace the earlier decision and count once
-  const v = verdict(result);
+  const v = verdict(result, shots.length);
   if (!v.ok) return v;
   if (scan.no.has(v.id)) return { ok: false, why: 'undone', id: v.id };
   const before = finds[v.id], today = new Date().toISOString();

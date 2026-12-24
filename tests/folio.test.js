@@ -6,12 +6,16 @@ import { match } from '../public/js/match.js';
 import { SURE, SCANNABLE, verdict, add, put, count, parse, format, worstLook } from '../public/js/folio.js';
 
 const labels = ['Boletus edulis', 'Amanita phalloides', 'Amanita virosa', 'Mystery fungus', 'Agaricus campestris'];
-const judge = probs => verdict(match(probs, labels));
+const judge = (probs, photos) => verdict(match(probs, labels), photos);
 
 test('only a clear first match unlocks a page', () => {
   assert.deepEqual(judge([.9, 0, 0, .1, 0]), { ok: true, id: 'Boletus edulis', p: .9 });
-  assert.equal(judge([SURE, 0, 0, 1 - SURE, 0]).ok, true);
-  assert.equal(judge([SURE - .01, 0, 0, .41, 0]).why, 'low');
+  for (const [photos, min] of [[1, SURE.one], [2, SURE.more], [4, SURE.more]]) {
+    assert.equal(judge([min, 0, 0, 1 - min, 0], photos).ok, true);
+    const v = judge([min - .01, 0, 0, 1.01 - min, 0], photos);
+    assert.equal(v.why, 'low'); assert.equal(v.min, min);
+  }
+  assert.ok(SURE.one > SURE.more);
 });
 test('species outside the guide unlock nothing', () => assert.deepEqual(judge([.1, 0, 0, .9, 0]), { ok: false, why: 'foreign' }));
 test('a deadly species still among the matches keeps a harmless page locked', () => {
