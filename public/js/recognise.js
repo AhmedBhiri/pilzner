@@ -16,7 +16,8 @@ async function load(url, onProgress) {
 export function prepare(onProgress) {
   return ready ||= (async () => {
     const base = new URL('../', import.meta.url);
-    const meta = await fetch(new URL('model/model.json', base)).then(r => { if (!r.ok) throw new Error('model-missing'); return r.json(); });
+    // Raise v when the format of model.json changes: an older saved service worker would still answer with its old copy.
+    const meta = await fetch(new URL('model/model.json?v=2', base)).then(r => { if (!r.ok) throw new Error('model-missing'); return r.json(); });
     const ort = await import('../vendor/ort.wasm.min.mjs');
     ort.env.wasm.numThreads = 1; // more threads need special server headers
     ort.env.wasm.wasmPaths = new URL('vendor/', base).href;
