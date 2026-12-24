@@ -8,6 +8,15 @@ A mushroom guide for Germany, in German and English. Take a photo and Pilzner sh
 - No account, no API key, no tracking, no build step for the app itself.
 - Works offline after the first photo, once it is served over HTTPS.
 
+## Fungus Folio
+
+A book with one page per species. Every page starts grey but readable, and turns to colour once a photo matches it.
+
+- A page unlocks when the first match reaches 60% and no other deadly species is still among the matches. Both rules are in `public/js/folio.js`. The 60% is a starting value that has not been measured on test photos yet, so check it again when the model changes.
+- Colour is not proof of a species and says nothing about eating it. Warnings and lookalikes look the same on grey and coloured pages.
+- Every unlock can be undone. Species the model cannot name do not count towards the total.
+- Progress and small copies of the photos stay in the browser's storage on the phone. Safari may delete them after about a week without a visit unless the app is on the Home Screen.
+
 ## Run it on a server
 
 You need Docker with Compose.
