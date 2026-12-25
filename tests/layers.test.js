@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SPECIES, BY_ID } from '../public/js/species.js';
-import { judge, match } from '../public/js/match.js';
+import { judge, lean, match } from '../public/js/match.js';
 import { verdict } from '../public/js/folio.js';
 import { SIGNS, MAX, ask, weigh } from '../public/js/signs.js';
 
@@ -52,3 +52,18 @@ test('a yes adds a warning and locks the page, a no never clears anything', () =
   assert.deepEqual(no.hits, []); assert.equal(no.open, 0); assert.equal(r.danger.length, before); assert.equal(r.worst, 'deadly');
 });
 test('a yes that fits the first match itself does not lock its page', () => assert.equal(weigh(match([0, 1, 0], labels), { sack: 'yes' }).against, false));
+test('an edible species counts as sure only when every model names it', () => {
+  const rare = { labels: [...labels, 'Amanita rubescens'] }, field = [1, 0, 0, 0], death = [0, 1, 0, 0], other = [.4, 0, 0, .6];
+  assert.equal(judge([[field, field, field]], meta).unsure, false);
+  const r = judge([[field, field, other]], rare); assert.equal(r.matches[0].id, 'Agaricus campestris'); assert.equal(r.unsure, true);
+  assert.equal(judge([[death, death, [.4, .3, .3, 0]]], rare).agree, true);
+});
+test('guide species count more, but never an edible one', () => {
+  const names = ['Amanita phalloides', 'Agaricus campestris', 'Not in the guide'];
+  const p = lean([.2, .3, .5], names);
+  assert.ok(p[0] > p[1] && p[0] > p[2]); assert.ok(p[1] < .3); assert.ok(Math.abs(p[0] + p[1] + p[2] - 1) < 1e-9);
+});
+test('the third model fits the species names', () => {
+  const read = f => JSON.parse(readFileSync(new URL(`../tools/${f}.json`, import.meta.url))), order = read('labels-dinov3'), n = read('labels').length;
+  assert.equal(new Set(order).size, order.length); assert.ok(order.every(i => i >= 0 && i < n));
+});

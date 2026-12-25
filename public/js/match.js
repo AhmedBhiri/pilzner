@@ -4,6 +4,9 @@ import { BY_ID } from './species.js';
 export const SHOW = 0.03;       // hide matches below this share
 export const UNSURE = 0.5;      // below this the app says it could not recognise the mushroom
 export const DEADLY_HINT = 0.01; // a deadly species is shown from this share on
+// The models know 2829 species, most of them rare. A guide species is the likelier find, so its share counts this much more.
+// Edible species get no such help: on 3842 separate photos that kept harmful mushrooms from being named as edible ones more often.
+export const LEAN = Math.E;
 const RANK = { edible: 0, caution: 1, poisonous: 2, deadly: 3 };
 
 export function softmax(logits) {
@@ -36,15 +39,20 @@ export function match(probs, labels) {
   return { matches, danger, worst: danger[0]?.status || (matches[0].species ? 'caution' : 'unknown'), unsure: all[0].p < UNSURE };
 }
 
+export function lean(probs, labels) {
+  const out = probs.map((p, i) => { const s = BY_ID.get(labels[i]); return s && s.status !== 'edible' ? p * LEAN : p; });
+  const sum = out.reduce((a, b) => a + b, 0);
+  return out.map(p => p / sum);
+}
+
 // Several models look at several photos of one mushroom. photos: one list of probabilities per model, for each photo.
 // With a single photo the month counts too; with more photos it did not help in our test.
 export function judge(photos, { labels, months }, month) {
   const each = photos[0].map((_, m) => average(photos.map(p => p[m])));
   let probs = average(each);
-  if (photos.length === 1 && months && month) {
-    probs = probs.map((p, i) => p * months[month - 1][i] / 100);
-    const sum = probs.reduce((a, b) => a + b, 0); probs = probs.map(p => p / sum);
-  }
-  const result = match(probs, labels), agree = new Set(each.map(p => match(p, labels).matches[0].id)).size === 1;
+  if (photos.length === 1 && months && month) probs = probs.map((p, i) => p * months[month - 1][i] / 100);
+  const result = match(lean(probs, labels), labels), votes = each.map(p => match(p, labels).matches[0].id);
+  const top = result.matches[0], backing = votes.filter(v => v === top.id).length;
+  const agree = backing >= (top.species?.status === 'edible' ? votes.length : Math.min(2, votes.length)); // an edible name needs every model
   return { ...result, agree, unsure: result.unsure || !agree };
 }

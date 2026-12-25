@@ -4,8 +4,8 @@ import { SPECIES, BY_ID } from './species.js';
 import { DEADLY_HINT } from './match.js';
 
 // The first match needs at least this share: with one photo, and with the average of two or more.
-// Measured on 2023 test photos with both models, counting first matches in this guide: 0.7 with one photo was
-// right for 387 of 395 (98%), 0.6 with two photos for 261 of 265 (98%). Measure again when a model changes.
+// Measured on 2023 test photos with all three models: 0.7 with one photo was right for 547 of 550 (99%),
+// 0.6 with two photos for 344 of 345. Measure again when a model changes.
 export const SURE = { one: 0.7, more: 0.6 };
 export const needed = photos => photos > 1 ? SURE.more : SURE.one;
 export const SCANNABLE = SPECIES.filter(s => !s.blind); // the others can never be named by a photo
