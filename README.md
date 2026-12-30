@@ -2,7 +2,7 @@
 
 A mushroom guide for Germany, in German and English. Take a photo and Pilzner shows which species it could be, **and which poisonous ones look the same**. 75 species come with a description, season, toxicity and things to know.
 
-> **Never eat a mushroom because an app recognised it.** This one is wrong for up to one photo in five. Ask a mushroom expert: [dgfm-ev.de](https://www.dgfm-ev.de). Suspected poisoning in Germany: call 112 or a [poison centre](https://www.bfr.bund.de/deutsches-produktregister-de-pro/giftinformationszentren-in-deutschland/).
+> **Never eat a mushroom because an app recognised it.** This one is wrong for about one photo in seven. Ask a mushroom expert: [dgfm-ev.de](https://www.dgfm-ev.de). Suspected poisoning in Germany: call 112 or a [poison centre](https://www.bfr.bund.de/deutsches-produktregister-de-pro/giftinformationszentren-in-deutschland/).
 
 - Photos stay on the phone. Three small recognition models run in the browser.
 - No account, no API key, no tracking, no build step for the app itself.
